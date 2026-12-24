@@ -57,11 +57,7 @@
   .progress button.gap { margin-left: 6px; }
   .progress .past::before { background: var(--mute); } .progress .like::before { background: var(--yes); } .progress .dislike::before { background: var(--no); }
   .progress .now::before { height: 18px; background: var(--cream); }
-  .btns { display: flex; gap: 6px; }
-  .btns button { min-height: 44px; padding: 0 16px; border: 1px solid var(--rule); border-radius: 999px; font-size: 15px; font-weight: 500; white-space: nowrap; }
-  .btns button:hover { border-color: var(--cream); }
-  #status { grid-column: 1 / -1; margin: 0; font-size: 14px; color: var(--soft); }
-  #status:empty { display: none; }
+  #status { width: 180px; margin: 0; font-size: 14px; line-height: 1.3; color: var(--soft); text-align: right; }
 
   @media (max-width: 860px) {
     main { padding: 0 20px 40px; }
@@ -69,9 +65,9 @@
     .item { grid-template-columns: minmax(0, 1fr); gap: 16px; margin-bottom: 56px; }
     .stage { padding: 0; background: none; border-radius: 0; } .stage img { max-height: 60vh; }
     .bar { padding: 10px 20px; grid-template-columns: auto minmax(0, 1fr); gap: 6px 14px; }
-    .bar b, .progress { grid-row: 1; } .progress { gap: 1px; } .nav { grid-row: 2; grid-column: 1 / -1; } .btns { grid-row: 2; grid-column: 2; justify-self: end; }
-    textarea { font-size: 16px; } .pair button { height: 44px; } #status { grid-row: 3; } .progress button.gap { margin-left: 4px; }
-    .bar b { font-size: 20px; min-width: 3.4em; } .btns button { padding: 0 12px; font-size: 14px; }
+    .bar b, .progress { grid-row: 1; } .progress { gap: 1px; } .nav { grid-row: 2; grid-column: 1; } #status { grid-row: 2; grid-column: 2; justify-self: end; }
+    textarea { font-size: 16px; } .pair button { height: 44px; } .progress button.gap { margin-left: 4px; }
+    .bar b { font-size: 20px; min-width: 3.4em; }
   }
 </style>
 </head>
@@ -84,7 +80,6 @@
   </div>
   <b id="count"></b>
   <nav class="progress" id="progress" aria-label="Jump to an image"></nav>
-  <div class="btns"><button id="copy">Copy as text</button><button id="save">Save a copy</button></div>
   <p id="status" role="status"></p>
 </div>
 
@@ -114,7 +109,7 @@
 
   // Answers inside a saved copy are the starting point; later edits stay in this browser.
   var file = JSON.parse($('answers').textContent);
-  var SAVE_URL = ''; // the Google Sheet's web app address; empty = answers stay in this browser
+  var SAVE_URL = 'https://script.google.com/macros/s/AKfycby4rsy3pT26i90i5Sf3dXkfkE44OrA5a2fAHBxJQOpptUu4yM0xBYI4fx05lmdPz7PiKw/exec'; // the Google Sheet's web app address; empty = answers stay in this browser
   var REVIEW = !!SAVE_URL && /[?&]review(=|&|$)/.test(location.search); // ?review shows the saved choices, read only
   var STORE = SAVE_URL ? 'autoloops-moodboard-online-v1' : 'autoloops-moodboard-v1' + (file.savedAt ? ':' + file.savedAt : '');
   var data = file.data || {}, now = 0;
@@ -201,7 +196,6 @@
   items.forEach(function (el, i) { el.querySelector('textarea').value = get(IMAGES[i]).note; press(i); });
   progress(); track();
   if (SAVE_URL) {
-    document.querySelector('.btns').style.display = 'none';
     if (REVIEW) document.querySelectorAll('textarea').forEach(function (t) { t.readOnly = true; });
     load();
     // Leaving the page sends whatever is still waiting.
@@ -229,28 +223,6 @@
     if (e.key === 'ArrowLeft') go(now - 1);
   });
 
-  function save() {
-    var doc = new DOMParser().parseFromString(SOURCE, 'text/html');
-    doc.getElementById('answers').textContent = JSON.stringify({ savedAt: new Date().toISOString(), data: data }).replace(/</g, '\\u003c');
-    var a = document.createElement('a'), name = 'Autoloops - Mood Board (feedback).html';
-    a.href = URL.createObjectURL(new Blob(['<!DOCTYPE html>\n' + doc.documentElement.outerHTML], { type: 'text/html' }));
-    a.download = name; document.body.appendChild(a); a.click(); a.remove();
-    status('Downloaded “' + name + '”. Send that file back to us.');
-  }
-  $('save').onclick = save;
-  $('copy').onclick = function () {
-    var out = ['Autoloops.ai mood board feedback'];
-    IMAGES.forEach(function (im, i) {
-      if (!done(im)) return;
-      var a = get(im), y = names(im, 'like'), n = names(im, 'dislike');
-      out.push('', 'Image ' + num(i) + ' (' + im.cat + ')' + (a.overall ? ': ' + (a.overall === 'like' ? 'Like' : 'Dislike') : ''));
-      if (y) out.push('Likes: ' + y); if (n) out.push('Dislikes: ' + n); if (a.note.trim()) out.push('Comment: ' + a.note.trim());
-    });
-    var text = out.join('\n');
-    function ok() { status('Copied. Paste it into an email or message.'); }
-    function old() { var t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select(); var worked = document.execCommand('copy'); t.remove(); worked ? ok() : status('Copying didn’t work here. Use “Save a copy” instead.'); }
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(ok, old); else old();
-  };
 })();
 </script>
 </body>
