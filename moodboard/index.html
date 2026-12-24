@@ -58,6 +58,7 @@
   .progress .past::before { background: var(--mute); } .progress .like::before { background: var(--yes); } .progress .dislike::before { background: var(--no); }
   .progress .now::before { height: 18px; background: var(--cream); }
   #status { width: 180px; margin: 0; font-size: 14px; line-height: 1.3; color: var(--soft); text-align: right; }
+  #status button { min-height: 44px; padding: 0 18px; border-radius: 999px; background: var(--cream); color: var(--ink); font-size: 15px; font-weight: 600; white-space: nowrap; }
 
   @media (max-width: 860px) {
     main { padding: 0 20px 40px; }
@@ -109,8 +110,8 @@
 
   // Answers inside a saved copy are the starting point; later edits stay in this browser.
   var file = JSON.parse($('answers').textContent);
-  var SAVE_URL = 'https://script.google.com/macros/s/AKfycby4rsy3pT26i90i5Sf3dXkfkE44OrA5a2fAHBxJQOpptUu4yM0xBYI4fx05lmdPz7PiKw/exec'; // the Google Sheet's web app address; empty = answers stay in this browser
-  var REVIEW = !!SAVE_URL && /[?&]review(=|&|$)/.test(location.search); // ?review shows the saved choices, read only
+  var SAVE_URL = file.savedAt ? '' : 'https://script.google.com/macros/s/AKfycby4rsy3pT26i90i5Sf3dXkfkE44OrA5a2fAHBxJQOpptUu4yM0xBYI4fx05lmdPz7PiKw/exec'; // the Google Sheet's web app address; empty = answers stay in this browser
+  var REVIEW = !!file.savedAt || /[?&]review(=|&|$)/.test(location.search); // ?review shows the saved choices, read only; so does a downloaded results file
   var STORE = SAVE_URL ? 'autoloops-moodboard-online-v1' : 'autoloops-moodboard-v1' + (file.savedAt ? ':' + file.savedAt : '');
   var data = file.data || {}, now = 0;
   if (!REVIEW) try { data = JSON.parse(localStorage.getItem(STORE)) || data; } catch (e) {}
@@ -146,6 +147,17 @@
       if (Object.keys(pending).length) send(); else status('Saved');
     }).catch(function () { busy = false; status('Not saved yet. Check your connection. Trying again…'); timer = setTimeout(send, 5000); });
   }
+  // The review view can download the page with the choices inside it.
+  function offer() {
+    $('status').innerHTML = '<button id="download">Download HTML</button>';
+    $('download').onclick = function () {
+      var doc = new DOMParser().parseFromString(SOURCE, 'text/html');
+      doc.getElementById('answers').textContent = JSON.stringify({ savedAt: new Date().toISOString(), data: data }).replace(/</g, '\\u003c');
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(['<!DOCTYPE html>\n' + doc.documentElement.outerHTML], { type: 'text/html' }));
+      a.download = 'Autoloops - Moodboard (client choices).html'; document.body.appendChild(a); a.click(); a.remove();
+    };
+  }
   function load() {
     status('Loading your choices…');
     fetch(SAVE_URL).then(function (r) { return r.json(); }).then(function (r) {
@@ -156,7 +168,7 @@
         press(i); items[i].querySelector('textarea').value = get(im).note;
       });
       progress(); if (!REVIEW) keep();
-      status(REVIEW ? 'Review view. Nothing can be changed here.' : ''); send();
+      if (REVIEW) offer(); else { status(); send(); }
     }).catch(function () { status('Couldn’t load the saved choices. Trying again…'); setTimeout(load, 5000); });
   }
 
@@ -195,8 +207,9 @@
 
   items.forEach(function (el, i) { el.querySelector('textarea').value = get(IMAGES[i]).note; press(i); });
   progress(); track();
+  if (REVIEW) document.querySelectorAll('textarea').forEach(function (t) { t.readOnly = true; });
+  if (file.savedAt) status('Choices saved on ' + new Date(file.savedAt).toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
   if (SAVE_URL) {
-    if (REVIEW) document.querySelectorAll('textarea').forEach(function (t) { t.readOnly = true; });
     load();
     // Leaving the page sends whatever is still waiting.
     window.addEventListener('pagehide', function () { if (!REVIEW && Object.keys(pending).length) navigator.sendBeacon(SAVE_URL, body()); });
